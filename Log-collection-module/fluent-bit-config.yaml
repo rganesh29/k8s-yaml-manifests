@@ -1,0 +1,43 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fluent-bit-config
+  namespace: amazon-cloudwatch
+data:
+  fluent-bit.conf: |
+    [SERVICE]
+        Flush         1
+        Log_Level     info
+        Parsers_File  parsers.conf
+
+    [INPUT]
+        Name              tail
+        Tag               nginx.access
+        Path              /var/log/nginx-ingress-logs/access.log
+        Parser            json
+        Mem_Buf_Limit     5MB
+
+    [FILTER]
+        Name                kubernetes
+        Match               nginx.access
+        Kube_URL            https://kubernetes.default.svc:443
+        Kube_Tag_Prefix     nginx.access.
+        Merge_Log           On
+        Merge_Log_Key       log_processed
+        K8S-Logging.Parser  On
+        K8S-Logging.Exclude Off
+
+    [OUTPUT]
+        Name              cloudwatch_logs
+        Match             nginx.access
+        region            us-east-1
+        log_group_name    /aws/eks/intelligent-monitoring/nginx
+        log_stream_name   ingress-logs
+        auto_create_group true
+
+  parsers.conf: |
+    [PARSER]
+        Name        json
+        Format      json
+        Time_Key    time
+        Time_Format %Y-%m-%dT%H:%M:%S.%L
